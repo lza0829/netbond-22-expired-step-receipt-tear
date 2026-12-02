@@ -56,8 +56,11 @@ def fresh_db():
 
 @pytest.fixture
 def client():
-    # 钩子抛 RuntimeError 时应表现为 500，而不是在测试里炸出异常
-    return TestClient(app, raise_server_exceptions=False)
+    # 钩子抛 RuntimeError 时应表现为 500，而不是在测试里炸出异常。
+    # 以上下文方式持有同一个 TestClient/ASGI 门户，避免逐请求重建门户的
+    # 额外时延——短窗边界用例（如 window_sec=2 连推两步）对请求耗时敏感。
+    with TestClient(app, raise_server_exceptions=False) as c:
+        yield c
 
 
 class Factory:

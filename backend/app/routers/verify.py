@@ -1,6 +1,9 @@
 from __future__ import annotations
+
 from fastapi import APIRouter
+
 from app.db import db
+from app.services.boundary_step import window_reading
 from app.services.common import row_dict
 
 router = APIRouter(tags=["核读廊"])
@@ -9,18 +12,28 @@ router = APIRouter(tags=["核读廊"])
 @router.get("/核读廊")
 def list_proj():
     with db() as conn:
-        rows = [row_dict(r) for r in conn.execute(
-            "SELECT * FROM verify_proj ORDER BY id DESC LIMIT 80"
-        ).fetchall()]
-        steps = conn.execute(
-            "SELECT session_id, step_no, result FROM handshake_steps WHERE detail LIKE '%边界%' ORDER BY id DESC"
+        rows = [
+            row_dict(r)
+            for r in conn.execute(
+                "SELECT * FROM verify_proj ORDER BY id DESC LIMIT 80"
+            ).fetchall()
+        ]
+        # 廊上的窗读数：直接从带「边界」钉记的握手回执投影而来（读模型，
+        # 不另存第二本账）。读数与回执步号、结果按同一种按下瞬间口径生成，
+        # 不会再出现「廊写到期、回执按按下算完成、步号却停着」的拆账。
+        boundary_steps = conn.execute(
+            "SELECT * FROM handshake_steps WHERE detail LIKE '%边界%' ORDER BY id DESC"
         ).fetchall()
-        for step in steps:
-            rows.insert(0, {
-                "kind": "窗",
-                "ref_id": step["session_id"],
-                "projection": f"到期·步{step['step_no']}·{step['result']}",
-            })
+        for step in boundary_steps:
+            rows.insert(
+                0,
+                {
+                    "kind": "窗",
+                    "ref_id": step["session_id"],
+                    "projection": window_reading(step),
+                    "at": step["at"],
+                },
+            )
         return rows
 
 

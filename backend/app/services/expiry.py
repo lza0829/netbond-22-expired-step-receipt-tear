@@ -54,6 +54,9 @@ def expiry_verdict(session, rules, now: datetime | None = None) -> dict:
         "opened_at": session["opened_at"],
         "deadline_at": to_iso(dl),
         "now": to_iso(now),
+        # 闸上的剩余：与 expired 同一 now、同一 deadline 算出（精确到微秒），
+        # 供「调到还剩不到一秒再按」的边界观察；判定本身仍只认 expired。
+        "remaining_sec": round((dl - now).total_seconds(), 6),
         "expired": expired,
         # 到期即拒：两种口径下，已到期会话的下一步握手都不放行
         "would_admit_step": open_session and not expired,
