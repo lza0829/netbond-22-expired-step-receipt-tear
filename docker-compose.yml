@@ -1,0 +1,14 @@
+name: netbond
+
+services:
+  api:
+    build: ./backend
+    ports: ["12500:12500"]
+    environment:
+      NETBOND_DB: /data/netbond.db
+    volumes:
+      - ./data:/data
+  web:
+    build: ./frontend
+    ports: ["7500:80"]
+    depends_on: [api]
